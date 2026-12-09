@@ -561,7 +561,7 @@ function expansion(x) {
         h('span', { className: 'grow' }),
         i.permalink && h('a', { className: 'ext', href: i.permalink }, T('open'), ic('ext')),
       ),
-      S.note && h('p', { className: 'note', role: 'status' }, h('span', { className: 'dot' }), S.note),
+      S.note && h('p', { className: 'note', role: 'status' }, h('span', { className: 'dot' }), T(S.note)),
       n && h('p', { className: 'side' }, T('setAside', reason(n.reason), n.why)),
       live &&
         (!p
@@ -678,7 +678,7 @@ function empty(title, text, ...actions) {
   return h('div', { className: 'empty' }, h('div', { className: 'logo' }, ic('logo')), h('h2', {}, title), h('p', {}, text), actions)
 }
 
-const note = () => S.note && h('p', { className: 'note', role: 'status' }, h('span', { className: 'dot' }), S.note)
+const note = () => S.note && h('p', { className: 'note', role: 'status' }, h('span', { className: 'dot' }), T(S.note))
 
 function main() {
   const d = S.data
@@ -772,7 +772,7 @@ squadron.on((msg) => {
     }
     case 'opened':
       S.busy = false
-      S.note = msg.what === 'account' ? T('accountOpened') : T('agentOpened')
+      S.note = msg.what === 'account' ? 'accountOpened' : 'agentOpened'
       return render()
     case 'changed':
       return send('refresh')

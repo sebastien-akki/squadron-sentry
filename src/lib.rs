@@ -12,7 +12,7 @@ struct Sentry;
 const HOUR: u64 = 3_600_000;
 
 fn en() -> bool {
-    host::state_get("lang").as_deref() == Some("en")
+    host::lang() != "fr"
 }
 
 macro_rules! t {
@@ -137,7 +137,6 @@ fn follows() -> Vec<Follow> {
     get("follows")
 }
 
-// Haiku, without tools, sorts the open errors: same-cause groups and errors with nothing to fix.
 fn triage(acc: &Acc, found: &[Issue], force: bool) -> Triage {
     let key = format!("triage:{}", acc.id);
     let old: Triage = get(&key);
@@ -159,7 +158,7 @@ fn triage(acc: &Acc, found: &[Issue], force: bool) -> Triage {
     put(&facts_key, &facts);
     let lines: Vec<String> = found.iter().map(|i| sentry::brief(i, facts.get(&i.id).map_or("", String::as_str))).collect();
     let input = format!("{}\n{}", sentry::triage_prompt(!en(), &sentry::iso(now())), lines.join("\n"));
-    let args: Vec<String> = ["-p", "--model", "haiku", "--tools", "", "--restricted", "--strict-mcp-config", "--no-session-persistence", "--append-system-prompt", sentry::triage_system(!en())].iter().map(|s| s.to_string()).collect();
+    let args: Vec<String> = ["-p", "--model", "haiku", "--tools", "", "--restricted", "--strict-mcp-config", "--no-session-persistence", "--append-system-prompt", sentry::TRIAGE_SYSTEM].iter().map(|s| s.to_string()).collect();
     let mut t = Triage { ids, at: now(), groups: old.groups, noise: old.noise, error: String::new() };
     match host::exec_input("claude", &args, None, &input) {
         Ok(o) if o.code == 0 => match sentry::read_triage(&o.stdout, found) {
@@ -173,7 +172,6 @@ fn triage(acc: &Acc, found: &[Issue], force: bool) -> Triage {
     t
 }
 
-// Sentry projects are polled once per account, whichever Squadron projects follow them.
 fn poll() {
     let started = now();
     let all = follows();
@@ -256,7 +254,6 @@ fn first_lines(text: &str) -> String {
     text.lines().filter(|l| !l.trim().is_empty()).take(6).collect::<Vec<_>>().join("\n")
 }
 
-// Claude Code reads the repository with read-only tools and writes a diagnosis and a diff.
 fn propose(job: &Job) -> Proposal {
     let mut p = Proposal { status: "running".into(), text: String::new(), at: now() };
     save_proposal(&job.account, &job.id, &p);
@@ -264,7 +261,7 @@ fn propose(job: &Job) -> Proposal {
         let (issue, event) = details(&acc, &job.id)?;
         let context = sentry::context(&issue, &event);
         let model = option("model").as_str().unwrap_or("sonnet").to_string();
-        let args: Vec<String> = ["-p", "--model", &model, "--tools", "Read,Grep,Glob", "--append-system-prompt", sentry::system(!en()), sentry::prompt(!en())].iter().map(|s| s.to_string()).collect();
+        let args: Vec<String> = ["-p", "--model", &model, "--tools", "Read,Grep,Glob", "--append-system-prompt", sentry::SYSTEM, &sentry::prompt(!en())].iter().map(|s| s.to_string()).collect();
         let out = host::exec_input("claude", &args, Some(&job.folder), &context)?;
         if out.code == 0 && !out.stdout.trim().is_empty() {
             Ok((out.stdout.trim().to_string(), sentry::issue(&issue)))
@@ -277,7 +274,7 @@ fn propose(job: &Job) -> Proposal {
         Ok((text, issue)) => {
             p.status = "ready".into();
             p.text = text;
-            host::notify(&t!("Correction proposée · {}", "Fix proposed · {}", issue.short_id), &issue.title);
+            host::notify(&t!("Plan prêt · {}", "Plan ready · {}", issue.short_id), &issue.title);
         }
         Err(e) => {
             p.status = "failed".into();
@@ -329,7 +326,7 @@ fn issues_of(folder: &str, sort: &str) -> (Vec<Value>, Vec<String>, u64) {
                     out.push(json!({ "account": acc.id, "issue": i, "proposal": p }));
                 }
             }
-            Err(e) => errors.push(format!("{} · {}: {e}", acc.host, acc.org)),
+            Err(e) => errors.push(t!("{} · {}\u{a0}: {}", "{} · {}: {}", acc.host, acc.org, e)),
         }
     }
     (out, errors, total)
@@ -364,7 +361,6 @@ fn stale(folder: &str, days: u64) -> Result<Value, String> {
     Ok(json!({ "type": "stale", "days": days, "issues": out }))
 }
 
-// The triage of each account, cut to the issues this panel shows.
 fn sorted(issues: &[Value]) -> Value {
     let shown = |acc: &str, id: &str| issues.iter().any(|v| v["account"] == acc && v["issue"]["id"] == id);
     let (mut at, mut groups, mut noise, mut errors) = (0u64, Vec::new(), Vec::new(), Vec::new());
@@ -394,7 +390,7 @@ fn projects() -> Value {
     for acc in accounts() {
         match api(&acc, "GET", "projects/", None) {
             Ok(v) => out.extend(v.as_array().into_iter().flatten().map(|p| json!({ "account": acc.id, "id": p["id"], "slug": p["slug"], "name": p["name"] }))),
-            Err(e) => errors.push(format!("{} · {}: {e}", acc.host, acc.org)),
+            Err(e) => errors.push(t!("{} · {}\u{a0}: {}", "{} · {}: {}", acc.host, acc.org, e)),
         }
     }
     json!({ "type": "projects", "projects": out, "errors": errors })
@@ -407,14 +403,14 @@ fn draft(agent: &Agent, account_id: &str, id: &str) -> Result<(), String> {
     let proposal: Option<Proposal> = host::state_get(&proposal_key(account_id, id)).and_then(|s| serde_json::from_str(&s).ok());
     let ready = proposal.filter(|p| p.status == "ready").map(|p| p.text);
     let text = match ready {
-        Some(p) => t!("Corrige l’erreur Sentry {} : {}\n\nUne première analyse propose ceci, à vérifier avant de l’appliquer :\n\n{}", "Fix the Sentry error {}: {}\n\nA first analysis proposes this, to check before applying it:\n\n{}", i.short_id, i.title, p),
-        None => t!("Corrige l’erreur Sentry {} : {}\n\nLa stack trace est jointe. Trouve la cause, corrige-la et ajoute un test qui la couvre si c’est possible.", "Fix the Sentry error {}: {}\n\nThe stack trace is attached. Find the cause, fix it and add a test that covers it when possible.", i.short_id, i.title),
-    } + &t!("\n\nCommence par me présenter ton plan, et attends mon accord avant de modifier le moindre fichier.", "\n\nStart by showing me your plan, and wait for my go-ahead before changing any file.");
+        Some(p) => format!("Fix the Sentry error {}: {}\n\nA first analysis proposes this, to check before applying it:\n\n{p}", i.short_id, i.title),
+        None => format!("Fix the Sentry error {}: {}\n\nThe stack trace is attached. Find the cause, fix it and add a test that covers it when possible.", i.short_id, i.title),
+    } + "\n\nStart by showing me your plan, and wait for my go-ahead before changing any file.";
     let title: String = i.title.chars().take(60).collect();
     let d = json!({
         "name": format!("{} {title}", i.short_id),
         "text": text,
-        "goal": t!("L’erreur {} ne se reproduit plus et un test la couvre quand c’est possible.", "Error {} no longer happens and a test covers it when possible.", i.short_id),
+        "goal": format!("Error {} no longer happens and a test covers it when possible.", i.short_id),
         "context": format!("<ticket source=\"sentry\" key=\"{}\">\n{}\n</ticket>", i.short_id, sentry::context(&issue, &event)),
         "link": { "key": i.short_id, "title": i.title, "url": i.permalink, "tone": "err" },
     });
@@ -427,9 +423,6 @@ fn answer(kind: &str, agent: &Agent, m: &Value) -> Result<Value, String> {
     let sort = text("sort");
     Ok(match kind {
         "ready" => {
-            if let Some(lang) = m["lang"].as_str() {
-                host::state_set("lang", Some(if lang.starts_with("fr") { "fr" } else { "en" }));
-            }
             put("unread", &0u64);
             host::set_badge("sentry", None);
             init(agent, &sort)
@@ -460,6 +453,10 @@ fn answer(kind: &str, agent: &Agent, m: &Value) -> Result<Value, String> {
         "fix" => {
             draft(agent, &text("account"), &text("id"))?;
             json!({ "type": "opened" })
+        }
+        "account" => {
+            host::open_account(None, "{}")?;
+            json!({ "type": "opened", "what": "account" })
         }
         "status" => {
             let acc = account(&text("account"))?;
@@ -492,7 +489,7 @@ fn answer(kind: &str, agent: &Agent, m: &Value) -> Result<Value, String> {
             }
             init(agent, &sort)
         }
-        _ => return Err(format!("Unknown request {kind}.")),
+        _ => return Err(t!("Demande inconnue\u{a0}: {}.", "Unknown request: {}.", kind)),
     })
 }
 
@@ -505,6 +502,12 @@ impl Extension for Sentry {
         match name.as_str() {
             "started" | "options.changed" => host::set_timer(15),
             "timer" => tick(),
+            "account.form" => {
+                if serde_json::from_str::<Value>(&data).unwrap_or_default()["account"].is_string() {
+                    host::set_timer(10);
+                    post(json!({ "type": "changed", "to": "*" }));
+                }
+            }
             "panel.message" => {
                 let data: Value = serde_json::from_str(&data).unwrap_or_default();
                 let m = &data["message"];
@@ -567,7 +570,7 @@ impl Extension for Sentry {
             }
             401 | 403 => Err(json!({ "title": { "en": "Sentry refused this token", "fr": "Sentry refuse ce jeton" }, "detail": { "en": "It may be wrong, expired, or miss the org:read and event:read scopes.", "fr": "Il est peut-être faux, expiré, ou sans les droits org:read et event:read." }, "field": "token" }).to_string()),
             404 => Err(json!({ "title": { "en": "Unknown organization", "fr": "Organisation inconnue" }, "detail": { "en": "Use the slug from your Sentry address.", "fr": "Indiquez le slug de l’adresse Sentry." }, "field": "org" }).to_string()),
-            s => Err(format!("Sentry answered {s}.")),
+            s => Err(json!({ "title": { "en": format!("Sentry answered {s}"), "fr": format!("Sentry a répondu {s}") } }).to_string()),
         }
     }
 }

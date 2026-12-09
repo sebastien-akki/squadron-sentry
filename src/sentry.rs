@@ -1,7 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-// What Claude reads: the stack trace and its code, not a whole event.
 const MAX_CONTEXT: usize = 14_000;
 const MAX_FRAMES: usize = 15;
 
@@ -89,7 +88,6 @@ pub struct Fresh {
     pub regressed: Vec<String>,
 }
 
-// New issues, and known ones that came back; a project seen for the first time only fills `seen`.
 pub fn fresh(list: &[Issue], seen: &[String], regressed: &[String], primed: impl Fn(&str) -> bool) -> Fresh {
     let mut out = Fresh { found: Vec::new(), seen: seen.to_vec(), regressed: regressed.to_vec() };
     for i in list {
@@ -137,7 +135,6 @@ fn cut(text: &str, max: usize) -> String {
     text.trim().chars().take(max).collect()
 }
 
-// What the triage reads of an event: where it ran and which release.
 pub fn facts(event: &Value) -> String {
     tags(event, &["environment", "release", "server_name", "url"]).iter().map(|t| cut(t, 120)).collect::<Vec<_>>().join(" ")
 }
@@ -146,7 +143,6 @@ pub fn brief(i: &Issue, facts: &str) -> String {
     format!("{} | {} | {} | {} | {} | {} | {} events, {} users | first {} | last {}", i.short_id, i.project, i.level, cut(&i.title, 200), cut(&i.culprit, 120), facts, i.count, i.users, i.first_seen, i.last_seen)
 }
 
-// The model answers with short ids; only listed issues are kept, and a group stays within one project.
 pub fn read_triage(answer: &str, list: &[Issue]) -> Option<(Vec<Group>, Vec<Noise>)> {
     let v: Value = serde_json::from_str(answer.get(answer.find('{')?..=answer.rfind('}')?)?).ok()?;
     let find = |x: &Value| list.iter().find(|i| i.short_id.eq_ignore_ascii_case(s(x).trim()));
@@ -175,32 +171,12 @@ pub fn read_triage(answer: &str, list: &[Issue]) -> Option<(Vec<Group>, Vec<Nois
     Some((groups, noise))
 }
 
-pub fn triage_system(fr: bool) -> &'static str {
-    if fr {
-        "Tu tries des erreurs Sentry pour une équipe de développeurs. Tu n’as aucun outil. Réponds uniquement par un objet JSON valide, sans texte autour ni bloc de code."
-    } else {
-        "You sort Sentry errors for a team of developers. You have no tools. Answer only with a valid JSON object, with no text around it and no code block."
-    }
-}
+pub const TRIAGE_SYSTEM: &str = "You sort Sentry errors for a team of developers. You have no tools. Answer only with a valid JSON object, with no text around it and no code block.";
 
 pub fn triage_prompt(fr: bool, now: &str) -> String {
-    if fr {
-        format!(
-            "Nous sommes le {now} (UTC). Voici les erreurs Sentry non résolues, une par ligne : identifiant | projet | niveau | titre | origine | tags du dernier événement | volume | première et dernière occurrence.\n\n\
-1. Regroupe les erreurs d’un même projet qui ont visiblement la même cause : même exception au même endroit, même service tiers en panne, même requête. Un groupe a au moins deux erreurs. N’invente pas de groupe.\n\
-2. Repère les erreurs qui n’ont aucune raison d’être traitées :\n\
-- \"mep\" : une erreur passagère d’une mise en production (cache ou conteneur pas prêt, migration pas encore jouée, classe ou fichier introuvable, maintenance), apparue sur une courte période et plus revue depuis ;\n\
-- \"local\" : un environnement local ou de développement (environment local, dev ou development, localhost, 127.0.0.1, .lndo.site, .test, .local, .ddev.site) ;\n\
-- \"test\" : une erreur déclenchée volontairement ou par un test (message de test, route de test, robot de recette) ;\n\
-- \"other\" : une autre raison évidente (robot ou scan sur des adresses qui n’existent pas, navigateur obsolète, extension de navigateur).\n\
-Dans le doute, ne la mets pas.\n\n\
-Réponds avec exactement cet objet, les textes en français :\n\
-{{\"groups\":[{{\"subject\":\"le sujet commun en quelques mots\",\"ids\":[\"SHOP-1A\",\"SHOP-2B\"]}}],\"noise\":[{{\"id\":\"SHOP-3C\",\"reason\":\"mep\",\"why\":\"la raison en une phrase courte\"}}]}}\n\n\
-Erreurs :"
-        )
-    } else {
-        format!(
-            "It is {now} (UTC). Here are the unresolved Sentry errors, one per line: id | project | level | title | culprit | tags of the latest event | volume | first and last seen.\n\n\
+    let language = if fr { "French" } else { "English" };
+    format!(
+        "It is {now} (UTC). Here are the unresolved Sentry errors, one per line: id | project | level | title | culprit | tags of the latest event | volume | first and last seen.\n\n\
 1. Group the errors of one project that clearly share a cause: same exception at the same place, same third-party service down, same query. A group has at least two errors. Do not make up groups.\n\
 2. Find the errors that have no reason to be worked on:\n\
 - \"mep\": a passing error of a deployment (cache or container not ready, migration not run yet, class or file not found, maintenance), seen over a short time and not since;\n\
@@ -208,11 +184,10 @@ Erreurs :"
 - \"test\": an error raised on purpose or by a test (test message, test route, QA robot);\n\
 - \"other\": another obvious reason (robot or scan on addresses that do not exist, outdated browser, browser extension).\n\
 When in doubt, leave it out.\n\n\
-Answer with exactly this object, the texts in English:\n\
+Answer with exactly this object, the subjects and reasons written in {language}:\n\
 {{\"groups\":[{{\"subject\":\"the common subject in a few words\",\"ids\":[\"SHOP-1A\",\"SHOP-2B\"]}}],\"noise\":[{{\"id\":\"SHOP-3C\",\"reason\":\"mep\",\"why\":\"the reason in one short sentence\"}}]}}\n\n\
 Errors:"
-        )
-    }
+    )
 }
 
 // Howard Hinnant's days-to-civil: the extension has no date library.
@@ -277,22 +252,14 @@ pub fn context(issue: &Value, event: &Value) -> String {
     format!("{}\n[…]", &text[..end])
 }
 
-pub fn prompt(fr: bool) -> &'static str {
-    if fr {
-        "L’extension Sentry de Squadron t’appelle pour analyser une erreur de production. Son détail et sa stack trace sont dans l’entrée standard. Le dossier courant est le dépôt du projet : lis le code nécessaire, sans rien modifier. Réponds en français, sans préambule ni conclusion, avec exactement ces trois sections :\n## Diagnostic\n2 à 4 phrases : ce qui se passe et la cause la plus probable, avec les fichiers et les lignes.\n## Plan d’exécution\nLes étapes numérotées de la correction : les fichiers et fonctions à modifier, ce qu’il faut y changer, le test à ajouter. Si la correction tient en quelques lignes, ajoute un diff unifié minimal dans un bloc ```diff. Si aucune correction du code n’est sûre, dis ce qu’il faut vérifier d’abord.\n## À vérifier\n1 à 3 points : les risques de la correction et comment la tester."
-    } else {
-        "Squadron's Sentry extension calls you to analyse a production error. Its details and stack trace are on standard input. The current folder is the project's repository: read the code you need, without changing anything. Answer in English, with no preamble or conclusion, with exactly these three sections:\n## Diagnosis\n2 to 4 sentences: what happens and the most likely cause, with files and lines.\n## Plan\nThe numbered steps of the fix: the files and functions to change, what to change in them, the test to add. When the fix is a few lines, add a minimal unified diff in a ```diff block. When no code fix is safe, say what to check first.\n## To check\n1 to 3 points: the risks of the fix and how to test it."
-    }
+pub fn prompt(fr: bool) -> String {
+    let (language, diagnosis, plan, check) = if fr { ("French", "Diagnostic", "Plan d’exécution", "À vérifier") } else { ("English", "Diagnosis", "Plan", "To check") };
+    format!(
+        "Squadron's Sentry extension calls you to analyse a production error. Its details and stack trace are on standard input. The current folder is the project's repository: read the code you need, without changing anything. Answer in {language}, with no preamble or conclusion, with exactly these three sections:\n## {diagnosis}\n2 to 4 sentences: what happens and the most likely cause, with files and lines.\n## {plan}\nThe numbered steps of the fix: the files and functions to change, what to change in them, the test to add. When the fix is a few lines, add a minimal unified diff in a ```diff block. When no code fix is safe, say what to check first.\n## {check}\n1 to 3 points: the risks of the fix and how to test it."
+    )
 }
 
-// Over the user's own Claude Code settings: this run only writes a proposal that someone reads.
-pub fn system(fr: bool) -> &'static str {
-    if fr {
-        "Cette session sert seulement à rédiger une proposition qu’une personne relira. Tu n’as que des outils de lecture : n’essaie jamais de modifier un fichier ni de lancer une commande, et ne propose pas de le faire. Suis exactement le format demandé, avec ses trois titres, sans rien avant ni après."
-    } else {
-        "This session only writes a proposal that a person will read. You only have reading tools: never try to change a file or run a command, and do not offer to. Follow the requested format exactly, with its three headings, with nothing before or after."
-    }
-}
+pub const SYSTEM: &str = "This session only writes a proposal that a person will read. You only have reading tools: never try to change a file or run a command, and do not offer to. Follow the requested format exactly, with its three headings, with nothing before or after.";
 
 pub fn enqueue(queue: &mut Vec<Job>, job: Job) {
     if !queue.iter().any(|j| j.account == job.account && j.id == job.id) {
@@ -392,6 +359,15 @@ fin"#;
         assert_eq!(iso(0), "1970-01-01T00:00Z");
         assert_eq!(iso(1_700_000_000_000), "2023-11-14T22:13Z");
         assert_eq!(iso(1_795_800_000_000), "2026-11-27T17:20Z");
+    }
+
+    #[test]
+    fn prompts_are_english_and_ask_for_the_language() {
+        let fr = prompt(true);
+        assert!(fr.starts_with("Squadron's Sentry extension") && fr.contains("Answer in French") && fr.contains("## Plan d’exécution"));
+        assert!(prompt(false).contains("Answer in English") && prompt(false).contains("## To check"));
+        assert!(triage_prompt(true, "2026-12-09T10:00Z").contains("written in French"));
+        assert!(triage_prompt(false, "2026-12-09T10:00Z").starts_with("It is 2026-12-09T10:00Z (UTC)."));
     }
 
     #[test]

@@ -1,3 +1,16 @@
+## 0.4.0 · 2026-12-09
+
+- Le panneau est maintenant un seul tableau : les filtres Toutes, Même cause, Rien à corriger, Plan prêt et Revenues remplacent le bloc de tri, et les colonnes Tri et Plan disent où en est chaque erreur.
+- Chaque ligne montre le statut de l’erreur (Nouvelle, Revenue, En hausse), ses utilisateurs, occurrences, âge et dernière occurrence ; les en-têtes Util., Occ., Âge et Vue trient la liste.
+- Un clic sur une ligne déplie son détail sur place : Corriger avec un agent, Analyser et planifier, Résoudre, Ignorer, Ouvrir dans Sentry, l’analyse avec sa date, et la stack trace.
+- Les erreurs cochées ont une barre en bas pour les résoudre, les ignorer ou les fusionner. Fusionner et tout résoudre demandent maintenant sur place, avec Annuler, au lieu d’un second clic.
+- Sans occurrence depuis [n] jours › Lister fait du tableau cette liste, avec Résoudre et Tout résoudre.
+- Clavier : j et k pour se déplacer, x pour cocher, o pour ouvrir, r pour résoudre, i pour ignorer, m pour fusionner, a pour analyser, f pour corriger, Échap pour fermer, ? pour les lister. Les lettres sont les mêmes qu’en anglais.
+- Avec plusieurs organisations Sentry, Projets range les projets sous chacune d’elles.
+- Ajouter une organisation, dans le panneau, ouvre le formulaire du compte dans Réglages.
+- Sous 560 px de large, le tableau garde Erreur, Occ. et Vue, et montre le tri et le plan sous le titre.
+- Le panneau, les notifications, le tri et les analyses suivent la langue choisie dans Réglages › Préférences de Squadron. Demande Squadron 0.86.
+
 ## 0.3.1 · 2026-11-27
 
 - L’analyse automatique de chaque erreur nouvelle ou revenue est maintenant coupée par défaut : plusieurs personnes suivant le même projet Sentry analyseraient chacune chaque erreur sur leur forfait. Analyser et planifier reste sur chaque erreur.

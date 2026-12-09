@@ -1,3 +1,16 @@
+## 0.4.0 · 2026-12-09
+
+- The panel is now one table: the filters All, Same cause, Nothing to fix, Plan ready and Back replace the triage block, and the Triage and Plan columns show where each error stands.
+- Each row shows the error's status (New, Back, Escalating), its users, events, age and last seen; the Users, Events, Age and Last headers sort the list.
+- A click on a row unfolds its detail in place: Fix with an agent, Analyse and plan, Resolve, Ignore, Open in Sentry, the analysis with its date, and the stack trace.
+- Ticked errors get a bar at the bottom to resolve, ignore or merge them. Merging and resolving all now ask in place, with Cancel, instead of a second click.
+- Not seen for [n] days › List turns the table into that list, with Resolve and Resolve all.
+- Keyboard: j and k move, x ticks, o opens, r resolves, i ignores, m merges, a analyses, f fixes, Esc closes, ? lists them all. The letters are the same in French.
+- With several Sentry organizations, Projects lists the projects under each of them.
+- Add an organization in the panel opens the account form in Settings.
+- Below 560 px wide, the table keeps Error, Events and Last, and shows the triage and the plan under the title.
+- The panel, the notifications, the triage and the analyses follow the language chosen in Squadron's Settings › Preferences. Needs Squadron 0.86.
+
 ## 0.3.1 · 2026-11-27
 
 - Automatic analysis of each new or returning error is now off by default: several people following the same Sentry project would each analyse every error on their own plan. Analyse and plan stays on each error.

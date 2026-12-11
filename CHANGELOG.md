@@ -1,3 +1,7 @@
+## 0.4.1 · 2026-12-11
+
+- Built on the extension library published by Squadron (API 1.32) instead of a copy taken from the app; nothing changes in use.
+
 ## 0.4.0 · 2026-12-09
 
 - The panel is now one table: the filters All, Same cause, Nothing to fix, Plan ready and Back replace the triage block, and the Triage and Plan columns show where each error stands.

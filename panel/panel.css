@@ -263,7 +263,7 @@ col.c-users { width: 48px; }
 col.c-ev { width: 56px; }
 col.c-age { width: 40px; }
 col.c-last { width: 48px; }
-col.c-act { width: 58px; }
+col.c-act { width: 84px; }
 
 thead th {
   position: sticky;

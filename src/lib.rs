@@ -396,26 +396,38 @@ fn projects() -> Value {
     json!({ "type": "projects", "projects": out, "errors": errors })
 }
 
-fn draft(agent: &Agent, account_id: &str, id: &str) -> Result<(), String> {
-    let acc = account(account_id)?;
-    let (issue, event) = details(&acc, id)?;
-    let i = sentry::issue(&issue);
-    let proposal: Option<Proposal> = host::state_get(&proposal_key(account_id, id)).and_then(|s| serde_json::from_str(&s).ok());
-    let ready = proposal.filter(|p| p.status == "ready").map(|p| p.text);
-    let text = match ready {
-        Some(p) => format!("Fix the Sentry error {}: {}\n\nA first analysis proposes this, to check before applying it:\n\n{p}", i.short_id, i.title),
-        None => format!("Fix the Sentry error {}: {}\n\nThe stack trace is attached. Find the cause, fix it and add a test that covers it when possible.", i.short_id, i.title),
-    } + "\n\nStart by showing me your plan, and wait for my go-ahead before changing any file.";
-    let title: String = i.title.chars().take(60).collect();
+fn draft(agent: &Agent, picked: &[(String, String)]) -> Result<usize, String> {
+    let mut found = Vec::new();
+    for (account_id, id) in picked {
+        let (issue, event) = details(&account(account_id)?, id)?;
+        let proposal: Option<Proposal> = host::state_get(&proposal_key(account_id, id)).and_then(|s| serde_json::from_str(&s).ok());
+        found.push((sentry::issue(&issue), sentry::context(&issue, &event), proposal.filter(|p| p.status == "ready").map(|p| p.text)));
+    }
+    let [(i, _, ready), rest @ ..] = found.as_slice() else { return Err(t!("Aucune erreur à corriger.", "No error to fix.")) };
+    let keys = found.iter().map(|(i, ..)| i.short_id.as_str()).collect::<Vec<_>>().join(", ");
+    let (name, text, goal) = if rest.is_empty() {
+        let text = match ready {
+            Some(p) => format!("Fix the Sentry error {}: {}\n\nA first analysis proposes this, to check before applying it:\n\n{p}", i.short_id, i.title),
+            None => format!("Fix the Sentry error {}: {}\n\nThe stack trace is attached. Find the cause, fix it and add a test that covers it when possible.", i.short_id, i.title),
+        };
+        (format!("{} {}", i.short_id, i.title.chars().take(60).collect::<String>()), text, format!("Error {} no longer happens and a test covers it when possible.", i.short_id))
+    } else {
+        let list: Vec<String> = found.iter().map(|(i, ..)| format!("- {}: {}", i.short_id, i.title)).collect();
+        let plans: String = found.iter().filter_map(|(i, _, p)| p.as_ref().map(|p| format!("\n\nA first analysis of {} proposes this, to check before applying it:\n\n{p}", i.short_id))).collect();
+        let text = format!("Fix these Sentry errors:\n{}\n\nTheir stack traces are attached. For each one, find the cause, fix it and add a test that covers it when possible; errors with the same cause can share one fix.{plans}", list.join("\n"));
+        (format!("Sentry {}", keys.chars().take(60).collect::<String>()), text, format!("Errors {keys} no longer happen and tests cover them when possible."))
+    };
+    let context: Vec<String> = found.iter().map(|(i, c, _)| format!("<ticket source=\"sentry\" key=\"{}\">\n{c}\n</ticket>", i.short_id)).collect();
+    let (key, title) = if rest.is_empty() { (i.short_id.clone(), i.title.clone()) } else { (format!("{} +{}", i.short_id, rest.len()), keys) };
     let d = json!({
-        "name": format!("{} {title}", i.short_id),
-        "text": text,
-        "goal": format!("Error {} no longer happens and a test covers it when possible.", i.short_id),
-        "context": format!("<ticket source=\"sentry\" key=\"{}\">\n{}\n</ticket>", i.short_id, sentry::context(&issue, &event)),
-        "link": { "key": i.short_id, "title": i.title, "url": i.permalink, "tone": "err" },
+        "name": name,
+        "text": text + "\n\nStart by showing me your plan, and wait for my go-ahead before changing any file.",
+        "goal": goal,
+        "context": context.join("\n"),
+        "link": { "key": key, "title": title, "url": i.permalink, "tone": "err" },
     });
     host::open_new_agent(&agent.id, &d.to_string());
-    Ok(())
+    Ok(found.len())
 }
 
 fn answer(kind: &str, agent: &Agent, m: &Value) -> Result<Value, String> {
@@ -451,8 +463,8 @@ fn answer(kind: &str, agent: &Agent, m: &Value) -> Result<Value, String> {
             json!({ "type": "proposal", "account": job.account, "id": job.id, "proposal": p })
         }
         "fix" => {
-            draft(agent, &text("account"), &text("id"))?;
-            json!({ "type": "opened" })
+            let picked: Vec<(String, String)> = m["items"].as_array().into_iter().flatten().map(|x| (x["account"].as_str().unwrap_or_default().to_string(), x["id"].as_str().unwrap_or_default().to_string())).collect();
+            json!({ "type": "opened", "n": draft(agent, &picked)? })
         }
         "account" => {
             host::open_account(None, "{}")?;

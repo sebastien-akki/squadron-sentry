@@ -33,7 +33,7 @@ const TEXTS = {
       ['r i', 'Resolve, ignore (selection or row)'],
       ['m', 'Merge the selection'],
       ['a', 'Analyse and plan'],
-      ['f', 'Fix with an agent'],
+      ['f', 'Fix with an agent (selection or row)'],
       ['Esc', 'Close, clear'],
     ],
     status: { regressed: 'Back', escalating: 'Escalating', new: 'New' },
@@ -55,6 +55,8 @@ const TEXTS = {
     first: (d) => `first ${d}`,
     last: (d) => `last ${d}`,
     fix: 'Fix with an agent',
+    fixOne: (key) => `Fix ${key} with an agent`,
+    fixKey: 'Fix with an agent (f)',
     propose: 'Analyse and plan',
     repropose: 'Analyse again',
     open: 'Open in Sentry',
@@ -95,6 +97,7 @@ const TEXTS = {
     addAccount: 'Add an organization',
     accountOpened: 'Settings › Extensions › Sentry is open on a new account.',
     agentOpened: 'New agent is open with the error as context; the agent shows its plan and waits for your go-ahead.',
+    agentsOpened: 'New agent is open with the errors as context; the agent shows its plan and waits for your go-ahead.',
     follow: 'Follow a Sentry project',
     followText: 'Choose the Sentry projects to follow in this Squadron project. Errors that come in afterwards are notified and sorted.',
     choose: 'Choose projects',
@@ -137,7 +140,7 @@ const TEXTS = {
       ['r i', 'Résoudre, ignorer (sélection ou ligne)'],
       ['m', 'Fusionner la sélection'],
       ['a', 'Analyser et planifier'],
-      ['f', 'Corriger avec un agent'],
+      ['f', 'Corriger avec un agent (sélection ou ligne)'],
       ['Échap', 'Fermer, décocher'],
     ],
     status: { regressed: 'Revenue', escalating: 'En hausse', new: 'Nouvelle' },
@@ -159,6 +162,8 @@ const TEXTS = {
     first: (d) => `première ${d}`,
     last: (d) => `dernière ${d}`,
     fix: 'Corriger avec un agent',
+    fixOne: (key) => `Corriger ${key} avec un agent`,
+    fixKey: 'Corriger avec un agent (f)',
     propose: 'Analyser et planifier',
     repropose: 'Relancer l’analyse',
     open: 'Ouvrir dans Sentry',
@@ -199,6 +204,7 @@ const TEXTS = {
     addAccount: 'Ajouter une organisation',
     accountOpened: 'Réglages › Extensions › Sentry est ouvert sur un nouveau compte.',
     agentOpened: 'Nouvel agent est ouvert avec l’erreur en contexte ; l’agent présente son plan et attend votre accord.',
+    agentsOpened: 'Nouvel agent est ouvert avec les erreurs en contexte ; l’agent présente son plan et attend votre accord.',
     follow: 'Suivez un projet Sentry',
     followText: 'Choisissez les projets Sentry à suivre dans ce projet Squadron. Les erreurs arrivées ensuite sont notifiées et triées.',
     choose: 'Choisir les projets',
@@ -390,6 +396,14 @@ function toggleOpen(x, idx) {
   render()
 }
 
+function fix(list, bulk) {
+  S.busy = true
+  S.error = S.note = ''
+  if (bulk) S.selected.clear()
+  send('fix', { items: list.map((x) => ({ account: x.account, id: x.issue.id })) })
+  render()
+}
+
 const mergeable = (picked) => picked.length >= 2 && picked.every((x) => x.account === picked[0].account && x.issue.project_id === picked[0].issue.project_id)
 
 function merge(picked) {
@@ -527,6 +541,7 @@ function row(x, idx) {
         h(
           'span',
           { className: 'acts' },
+          !S.staleMode && h('button', { className: 'icon', 'aria-label': T('fixOne', i.short_id), title: T('fixKey'), disabled: S.busy, onclick: () => fix([x]) }, ic('agent')),
           h('button', { className: 'icon', 'aria-label': T('resolveOne', i.short_id), title: T('resolveKey'), disabled: S.busy, onclick: () => setStatus(x.account, [i.id]) }, ic('check')),
           !S.staleMode && h('button', { className: 'icon', 'aria-label': T('ignoreOne', i.short_id), title: T('ignoreKey'), disabled: S.busy, onclick: () => setStatus(x.account, [i.id], 'ignored') }, ic('hide')),
         ),
@@ -554,7 +569,7 @@ function expansion(x) {
       h(
         'div',
         { className: 'actions' },
-        live && h('button', { className: 'primary', disabled: S.busy, 'data-k': 'fix', onclick: act('fix') }, ic('agent'), T('fix'), h('kbd', {}, 'f')),
+        live && h('button', { className: 'primary', disabled: S.busy, 'data-k': 'fix', onclick: () => fix([x]) }, ic('agent'), T('fix'), h('kbd', {}, 'f')),
         live && h('button', { className: 'sm', disabled: S.busy || p?.status === 'running', 'data-k': 'propose', onclick: act('propose') }, ic('spark'), p ? T('repropose') : T('propose'), h('kbd', {}, 'a')),
         h('button', { className: 'sm', disabled: S.busy, 'data-k': 'x-resolve', onclick: () => setStatus(x.account, [i.id]) }, ic('check'), T('resolve'), h('kbd', {}, 'r')),
         live && h('button', { className: 'sm', disabled: S.busy, 'data-k': 'x-ignore', onclick: () => setStatus(x.account, [i.id], 'ignored') }, ic('hide'), T('ignore'), h('kbd', {}, 'i')),
@@ -665,6 +680,7 @@ function bulk(picked) {
           h('b', {}, picked.length),
           T('selected', picked.length),
           h('span', { className: 'sep' }),
+          h('button', { className: 'sm', disabled: S.busy, 'data-k': 'bulk-fix', onclick: () => fix(picked, true) }, ic('agent'), T('fix'), h('kbd', {}, 'f')),
           h('button', { className: 'sm', disabled: S.busy, onclick: () => all('resolved') }, T('resolve'), h('kbd', {}, 'r')),
           h('button', { className: 'sm', disabled: S.busy, onclick: () => all('ignored') }, T('ignore'), h('kbd', {}, 'i')),
           h('button', { className: 'sm', disabled: S.busy || !ok, title: ok ? '' : T('mergeNeeds'), 'data-k': 'merge', onclick: () => ((S.arm = 'merge'), render()) }, T('merge'), h('kbd', {}, 'm')),
@@ -696,6 +712,7 @@ function main() {
     S.staleMode && s && s.issues.length > 0 && h('div', { className: 'stalehead' }, h('span', {}, T('staleHead', s.issues.length, s.days)), h('span', { className: 'grow' }), armedOr('stale', T('staleAsk'), T('resolveN', s.issues.length), resolveStale, h('button', { className: 'sm', disabled: S.busy, 'data-k': 'stale', onclick: () => ((S.arm = 'stale'), render()) }, T('resolveAll', s.issues.length)))),
     S.staleMode && s && !s.issues.length && empty(T('staleNone'), T('staleNoneText', s.days)),
     !S.staleMode && !d.issues.length ? (alerts.length ? empty(T('unreadable'), T('unreadableText')) : empty(T('noIssue'), T('noIssueText'))) : !(S.staleMode && (!s || !s.issues.length)) && table(),
+    !S.expanded && note(),
     !S.staleMode && S.facet !== 'all' && d.issues.length > 0 && !items().length && h('p', { className: 'note pad' }, T('emptyFilter')),
     h('p', { className: 'foot' }, h('span', {}, ['j', 'k'].map((k) => [h('kbd', {}, k), ' ']), T('footKeys')[0], ' · ', h('kbd', {}, 'x'), ' ', T('footKeys')[1], ' · ', h('kbd', {}, 'o'), ' ', T('footKeys')[2], ' · ', h('kbd', {}, '?'), ' ', T('footKeys')[3]), h('span', {}, d.auto ? T('auto') : T('manual'))),
     !S.staleMode && picked.length > 0 && bulk(picked),
@@ -733,7 +750,7 @@ document.addEventListener('keydown', (e) => {
     i: () => targets.length && !S.busy && !S.staleMode && status('ignored'),
     m: () => !S.staleMode && mergeable(picked) && ((S.arm = 'merge'), render()),
     a: () => live && x.proposal?.status !== 'running' && ((S.busy = true), (S.expanded = keyOf(x)), send('propose', { account: x.account, id: x.issue.id }), render()),
-    f: () => live && ((S.busy = true), (S.expanded = keyOf(x)), send('fix', { account: x.account, id: x.issue.id }), render()),
+    f: () => (picked.length ? !S.busy && !S.staleMode && fix(picked, true) : live && ((S.expanded = keyOf(x)), fix([x]))),
     '?': () => ((S.keys = !S.keys), (S.picking = false), render()),
     Escape: () => (S.arm ? (S.arm = '') : S.keys || S.picking ? (S.keys = S.picking = false) : S.expanded ? (S.expanded = '') : S.selected.clear(), render()),
   }
@@ -772,7 +789,7 @@ squadron.on((msg) => {
     }
     case 'opened':
       S.busy = false
-      S.note = msg.what === 'account' ? 'accountOpened' : 'agentOpened'
+      S.note = msg.what === 'account' ? 'accountOpened' : msg.n > 1 ? 'agentsOpened' : 'agentOpened'
       return render()
     case 'changed':
       return send('refresh')

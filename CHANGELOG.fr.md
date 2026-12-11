@@ -1,3 +1,8 @@
+## 0.5.0 · 2026-12-11
+
+- Corriger avec un agent est maintenant en bout de chaque ligne, et dans la barre des erreurs cochées : elles partent toutes vers un même agent, chacune avec sa stack trace et son plan s’il y en a un.
+- La touche f corrige les erreurs cochées s’il y en a, sinon la ligne courante.
+
 ## 0.4.1 · 2026-12-11
 
 - Construite sur la bibliothèque des extensions publiée par Squadron (API 1.32) au lieu d’une copie prise dans l’application ; rien ne change à l’usage.

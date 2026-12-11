@@ -1,3 +1,8 @@
+## 0.5.0 · 2026-12-11
+
+- Fix with an agent is now at the end of each row, and in the bar of the ticked errors: they all go to one agent, each with its stack trace and its plan when there is one.
+- The f key fixes the ticked errors when there are some, otherwise the current row.
+
 ## 0.4.1 · 2026-12-11
 
 - Built on the extension library published by Squadron (API 1.32) instead of a copy taken from the app; nothing changes in use.

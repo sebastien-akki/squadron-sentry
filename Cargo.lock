@@ -130,7 +130,7 @@ checksum = "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd"
 
 [[package]]
 name = "sentry"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -182,8 +182,8 @@ dependencies = [
 
 [[package]]
 name = "squadron_extension_api"
-version = "1.31.0"
-source = "git+https://github.com/akki-team/squadron?rev=e352b99ebc85e29af7a6dc4ca941cf68131bfc16#e352b99ebc85e29af7a6dc4ca941cf68131bfc16"
+version = "1.32.0"
+source = "git+https://github.com/akki-team/squadron-extensions?rev=2d10a0f9ab501ca6ab3331bd5e4a5eec23efe410#2d10a0f9ab501ca6ab3331bd5e4a5eec23efe410"
 dependencies = [
  "serde",
  "serde_json",

@@ -1,3 +1,7 @@
+## 0.4.1 · 2026-12-11
+
+- Construite sur la bibliothèque des extensions publiée par Squadron (API 1.32) au lieu d’une copie prise dans l’application ; rien ne change à l’usage.
+
 ## 0.4.0 · 2026-12-09
 
 - Le panneau est maintenant un seul tableau : les filtres Toutes, Même cause, Rien à corriger, Plan prêt et Revenues remplacent le bloc de tri, et les colonnes Tri et Plan disent où en est chaque erreur.

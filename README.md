@@ -13,10 +13,10 @@ Needs Squadron 0.86 or later.
 ### The table
 
 - Above it, the total of unresolved errors of the followed projects over 14 days (Sentry's count, beyond the 100 shown), the followed projects and **Projects** to change them; with several organizations, their projects are listed under each of them.
-- Each row shows the error's key, its status (**New**, **Back**, **Escalating**), its title, its triage, its plan, then its users, events, age (since first seen) and last seen. The **Users**, **Events**, **Age** and **Last** headers sort the list. **Resolve** and **Ignore** sit at the end of the row.
+- Each row shows the error's key, its status (**New**, **Back**, **Escalating**), its title, its triage, its plan, then its users, events, age (since first seen) and last seen. The **Users**, **Events**, **Age** and **Last** headers sort the list. **Fix with an agent**, **Resolve** and **Ignore** sit at the end of the row.
 - A click on a row unfolds its detail in place: status, level, project, users, first and last seen with their dates, **Fix with an agent**, **Analyse and plan**, **Resolve**, **Ignore**, **Open in Sentry**, the analysis and the stack trace.
-- Check boxes tick errors, or all of them from the header. A bar at the bottom then gives **Resolve**, **Ignore** and **Merge in Sentry**; merging needs at least two errors of one Sentry project, and asks in place before it runs.
-- Keyboard, while the panel has the focus: `j` `k` move, `x` ticks, `o` or Enter opens, `r` resolves, `i` ignores, `m` merges the ticked errors, `a` analyses, `f` fixes with an agent, Esc closes or clears, `?` lists them. The letters are the same in French.
+- Check boxes tick errors, or all of them from the header. A bar at the bottom then gives **Fix with an agent**, **Resolve**, **Ignore** and **Merge in Sentry**; merging needs at least two errors of one Sentry project, and asks in place before it runs.
+- Keyboard, while the panel has the focus: `j` `k` move, `x` ticks, `o` or Enter opens, `r` resolves, `i` ignores, `m` merges the ticked errors, `a` analyses, `f` fixes the ticked errors, or the row, with an agent, Esc closes or clears, `?` lists them. The letters are the same in French.
 - Below 560 px wide, the table keeps the error, its events and its last seen, and shows the triage and the plan under the title.
 - The panel, the notifications, the triage and the analyses follow the language chosen in Squadron's Settings › Preferences.
 
@@ -33,7 +33,7 @@ Needs Squadron 0.86 or later.
 
 - With **Analyse each new or returning error** on, Claude Code runs for each of them in the project's folder with read-only tools (`Read`, `Grep`, `Glob`), reads the code around the stack trace, and writes a **diagnosis**, a numbered **plan** (files, changes, test, and a diff when the fix is a few lines) and **what to check**. Nothing is changed in the repository. It takes about half a minute; an analysis that has not finished after 2 minutes is dropped.
 - With it off, or for any issue, **Analyse and plan** in its detail does the same when you ask.
-- **Fix with an agent** opens the New agent window in this project with the error and the plan as its first message, the stack trace as context, and a link to the issue on the agent's row. Nothing starts until you start it, and the agent is asked to show its plan and wait for your go-ahead before changing any file.
+- **Fix with an agent** opens the New agent window in this project with the error and the plan as its first message, the stack trace as context, and a link to the issue on the agent's row. Nothing starts until you start it, and the agent is asked to show its plan and wait for your go-ahead before changing any file. From the bar at the bottom, the ticked errors go to one agent together: each one is listed in its first message with its plan when there is one, each stack trace is in its context, and its row links to the first of them.
 - Agents can call `sentry_issues` and `sentry_issue` to read the errors of their project and their stack traces. Claude Code asks you first.
 - Settings: automatic analysis (off by default, so that several people following one Sentry project do not each analyse every error; one of them can turn it on), the model of the analyses (Sonnet by default), how often to check Sentry, and which environments to watch (all by default).
 
